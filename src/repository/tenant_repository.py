@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from src.repository.base_repository import BaseRepository
-from src.models import TenantModel, ContractModel, ContractStatusModel
+from src.models import ContractModel, ContractStatusModel, PropertyModel, TenantModel
 from src.repository.contract_repository import ContractRepository
 
 
@@ -22,15 +22,17 @@ class TenantRepository(BaseRepository):
         return self.db.query(TenantModel).filter(TenantModel.document_number == document_number).first()
 
     def get_paginated(
-        self, 
-        skip: int = 0, 
-        limit: int = 10, 
+        self,
+        skip: int = 0,
+        limit: int = 10,
         search_term: str | None = None,
         name: str | None = None,
         document_number: str | None = None,
+        property_name: str | None = None,
+        property_address: str | None = None,
         only_active_contracts: bool = False
     ) -> tuple[int, list[TenantModel]]:
-        
+
         query = self.db.query(TenantModel)
 
         if search_term:
@@ -46,12 +48,27 @@ class TenantRepository(BaseRepository):
         if document_number:
             query = query.filter(TenantModel.document_number.ilike(f"%{document_number}%"))
 
-        
+        needs_contract_join = any([only_active_contracts, property_name, property_address])
+
+        if needs_contract_join:
+            query = query.join(ContractModel, ContractModel.tenant_id == TenantModel.id)
+
+        if property_name or property_address:
+            query = query.join(PropertyModel, ContractModel.property_id == PropertyModel.id)
+
+        if property_name:
+            query = query.filter(PropertyModel.property_name.ilike(f"%{property_name}%"))
+
+        if property_address:
+            query = query.filter(PropertyModel.address.ilike(f"%{property_address}%"))
+
         if only_active_contracts:
-            query = query.join(ContractModel, ContractModel.tenant_id == TenantModel.id) \
-                         .join(ContractStatusModel, ContractModel.status_id == ContractStatusModel.id) \
-                         .filter(ContractStatusModel.enumerator == "active") \
-                         .distinct()
+            query = query.join(
+                ContractStatusModel, ContractModel.status_id == ContractStatusModel.id
+            ).filter(ContractStatusModel.enumerator == "active")
+
+        if needs_contract_join:
+            query = query.distinct()
 
         total_count = query.count()
         items = (

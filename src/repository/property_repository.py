@@ -68,15 +68,16 @@ class PropertyRepository(BaseRepository):
         )
 
     def get_paginated(
-        self, 
-        skip: int = 0, 
-        limit: int = 10, 
+        self,
+        skip: int = 0,
+        limit: int = 10,
         search_term: str | None = None,
         property_name: str | None = None,
+        address: str | None = None,
         owner_name: str | None = None,
         only_active_contracts: bool = False
     ) -> tuple[int, list[PropertyModel]]:
-        
+
         query = self.db.query(PropertyModel).options(
             selectinload(PropertyModel.equity_participations).joinedload(
                 EquityParticipationModel.owner
@@ -84,7 +85,7 @@ class PropertyRepository(BaseRepository):
         )
 
         if search_term or owner_name:
-            query = query.join(PropertyModel.equity_participations).join(
+            query = query.outerjoin(PropertyModel.equity_participations).outerjoin(
                 EquityParticipationModel.owner
             )
 
@@ -92,23 +93,28 @@ class PropertyRepository(BaseRepository):
             query = query.filter(
                 or_(
                     PropertyModel.property_name.ilike(f"%{search_term}%"),
+                    PropertyModel.address.ilike(f"%{search_term}%"),
                     OwnerModel.name.ilike(f"%{search_term}%")
                 )
             )
 
         if property_name:
             query = query.filter(PropertyModel.property_name.ilike(f"%{property_name}%"))
-            
+
+        if address:
+            query = query.filter(PropertyModel.address.ilike(f"%{address}%"))
+
         if owner_name:
             query = query.filter(OwnerModel.name.ilike(f"%{owner_name}%"))
 
         if only_active_contracts:
-            query = query.join(ContractModel, ContractModel.property_id == PropertyModel.id) \
-                         .join(ContractStatusModel, ContractModel.status_id == ContractStatusModel.id) \
-                         .filter(ContractStatusModel.enumerator == "active") \
-                         .distinct()
+            query = (
+                query.join(ContractModel, ContractModel.property_id == PropertyModel.id)
+                .join(ContractStatusModel, ContractModel.status_id == ContractStatusModel.id)
+                .filter(ContractStatusModel.enumerator == "active")
+            )
 
-        if search_term or owner_name:
+        if search_term or owner_name or only_active_contracts:
             query = query.distinct()
 
         total_count = query.count()

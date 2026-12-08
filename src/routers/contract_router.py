@@ -64,16 +64,29 @@ def upload_contract_document(
 
 @contract_router.get("", response_model=PaginatedResponseDTO[ContractDTO])
 def list_contracts(
-    skip: int = 0, 
+    skip: int = 0,
     limit: int = 10,
     search_term: Optional[str] = None,
     room_name: Optional[str] = None,
     property_name: Optional[str] = None,
+    property_address: Optional[str] = None,
     tenant_name: Optional[str] = None,
+    owner_name: Optional[str] = None,
     real_estate_name: Optional[str] = None,
+    guarantee_type: Optional[str] = None,
     status: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
     return ContractController(db).get_paginated_contracts(
-        skip, limit, search_term, room_name, property_name, tenant_name, real_estate_name, status
+        skip=skip,
+        limit=limit,
+        search_term=search_term,
+        room_name=room_name,
+        property_name=property_name,
+        property_address=property_address,
+        tenant_name=tenant_name,
+        owner_name=owner_name,
+        real_estate_name=real_estate_name,
+        guarantee_type=guarantee_type,
+        status=status,
     )

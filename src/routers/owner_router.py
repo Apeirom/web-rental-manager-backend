@@ -30,13 +30,25 @@ def get_owner(owner_key: str, db: Session = Depends(get_db)):
 
 @owner_router.get("", response_model=PaginatedResponseDTO[OwnerDTO])
 def list_owners(
-    skip: int = 0, 
-    limit: int = 10, 
-    search_term: Optional[str] = None, 
+    skip: int = 0,
+    limit: int = 10,
+    search_term: Optional[str] = None,
+    name: Optional[str] = None,
+    document_number: Optional[str] = None,
+    property_name: Optional[str] = None,
+    property_address: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
     controller = OwnerController(db)
-    return controller.get_paginated_owners(skip, limit, search_term)
+    return controller.get_paginated_owners(
+        skip=skip,
+        limit=limit,
+        search_term=search_term,
+        name=name,
+        document_number=document_number,
+        property_name=property_name,
+        property_address=property_address,
+    )
 
 @owner_router.put("/{owner_key}", response_model=OwnerDTO)
 def update_owner(owner_key: str, schema: OwnerUpdateSchema, db: Session = Depends(get_db)):

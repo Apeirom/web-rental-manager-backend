@@ -25,16 +25,27 @@ def create_tenant(schema: TenantCreateSchema, db: Session = Depends(get_db)):
 
 @tenant_router.get("", response_model=PaginatedResponseDTO[TenantDTO])
 def list_tenants(
-    skip: int = 0, 
-    limit: int = 10, 
+    skip: int = 0,
+    limit: int = 10,
     search_term: Optional[str] = None,
     name: Optional[str] = None,
     document_number: Optional[str] = None,
+    property_name: Optional[str] = None,
+    property_address: Optional[str] = None,
     only_active_contracts: bool = False,
     db: Session = Depends(get_db)
 ):
     controller = TenantController(db)
-    return controller.get_paginated_tenants(skip, limit, search_term, name, document_number, only_active_contracts)
+    return controller.get_paginated_tenants(
+        skip=skip,
+        limit=limit,
+        search_term=search_term,
+        name=name,
+        document_number=document_number,
+        property_name=property_name,
+        property_address=property_address,
+        only_active_contracts=only_active_contracts,
+    )
 
 @tenant_router.get("/{tenant_key}", response_model=TenantDTO)
 def get_tenant(tenant_key: str, db: Session = Depends(get_db)):

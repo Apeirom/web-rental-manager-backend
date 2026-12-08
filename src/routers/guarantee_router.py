@@ -26,11 +26,14 @@ def create_guarantee(schema: GuaranteeSchema, db: Session = Depends(get_db)):
 
 @guarantee_router.get("", response_model=PaginatedResponseDTO[Union[GuarantorDTO, DepositDTO, BailInsuranceDTO]])
 def list_guarantees(
-    skip: int = 0, 
-    limit: int = 10, 
+    skip: int = 0,
+    limit: int = 10,
     guarantee_type: Optional[str] = None,
     guarantee_types: Optional[List[str]] = Query(None),
     search_term: Optional[str] = None,
+    guarantor_name: Optional[str] = None,
+    guarantor_document_number: Optional[str] = None,
+    insurance_company: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
     selected_types = guarantee_types
@@ -38,10 +41,13 @@ def list_guarantees(
         selected_types = [guarantee_type]
 
     return GuaranteeController(db).get_paginated_guarantees(
-        skip=skip, 
-        limit=limit, 
-        guarantee_types=selected_types, 
-        search_term=search_term
+        skip=skip,
+        limit=limit,
+        guarantee_types=selected_types,
+        search_term=search_term,
+        guarantor_name=guarantor_name,
+        guarantor_document_number=guarantor_document_number,
+        insurance_company=insurance_company,
     )
 
 @guarantee_router.get("/{guarantee_key}", response_model=Union[GuarantorDTO, DepositDTO, BailInsuranceDTO])

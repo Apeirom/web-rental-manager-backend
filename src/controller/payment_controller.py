@@ -60,26 +60,42 @@ class PaymentController:
         return PaymentDTO.model_validate(updated_model)
     
     def get_paginated_payments(
-        self, 
-        skip: int = 0, 
-        limit: int = 10, 
+        self,
+        skip: int = 0,
+        limit: int = 10,
         amount: float | None = None,
+        min_amount: float | None = None,
+        max_amount: float | None = None,
         start_date: str | None = None,
         end_date: str | None = None,
-        is_linked: bool | None = None
+        is_linked: bool | None = None,
+        tenant_name: str | None = None,
+        owner_name: str | None = None,
+        real_estate_name: str | None = None,
+        property_name: str | None = None,
+        property_address: str | None = None,
     ) -> PaginatedResponseDTO[PaymentDTO]:
-        
+
         total_count, payment_models = self.payment_repository.get_paginated(
-            skip=skip, 
-            limit=limit, 
+            skip=skip,
+            limit=limit,
             amount=amount,
+            min_amount=min_amount,
+            max_amount=max_amount,
             start_date=start_date,
             end_date=end_date,
-            is_linked=is_linked
+            is_linked=is_linked,
+            tenant_name=tenant_name,
+            owner_name=owner_name,
+            real_estate_name=real_estate_name,
+            property_name=property_name,
+            property_address=property_address,
         )
-        
-        payment_dtos = [PaymentDTO.model_validate(p) for p in payment_models]
-        
+
+        payment_dtos = []
+        for payment in payment_models:
+            payment_dtos.append(PaymentDTO.model_validate(payment))
+
         return PaginatedResponseDTO(
             total=total_count,
             skip=skip,
