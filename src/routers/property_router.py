@@ -28,16 +28,25 @@ def create_property(
 
 @property_router.get("", response_model=PaginatedResponseDTO[PropertyDTO])
 def list_properties(
-    skip: int = 0, 
-    limit: int = 10, 
+    skip: int = 0,
+    limit: int = 10,
     search_term: Optional[str] = None,
     property_name: Optional[str] = None,
+    address: Optional[str] = None,
     owner_name: Optional[str] = None,
     only_active_contracts: bool = False,
     db: Session = Depends(get_db),
 ) -> PaginatedResponseDTO[PropertyDTO]:
     controller = PropertyController(db)
-    return controller.get_paginated_properties(skip, limit, search_term, property_name, owner_name, only_active_contracts)
+    return controller.get_paginated_properties(
+        skip=skip,
+        limit=limit,
+        search_term=search_term,
+        property_name=property_name,
+        address=address,
+        owner_name=owner_name,
+        only_active_contracts=only_active_contracts,
+    )
 
 @property_router.get("/{property_key}", response_model=PropertyDTO)
 def get_property(

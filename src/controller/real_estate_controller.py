@@ -30,26 +30,32 @@ class RealEstateController:
         return RealEstateDTO.model_validate(real_estate_model)
 
     def get_paginated_real_estates(
-        self, 
-        skip: int = 0, 
-        limit: int = 10, 
+        self,
+        skip: int = 0,
+        limit: int = 10,
         search_term: str = None,
         name: str = None,
         cnpj: str = None,
+        address: str = None,
+        phone: str = None,
         only_active_contracts: bool = False
     ) -> PaginatedResponseDTO[RealEstateDTO]:
-        
+
         total_count, real_estate_models = self.real_estate_repository.get_paginated(
-            skip=skip, 
-            limit=limit, 
+            skip=skip,
+            limit=limit,
             search_term=search_term,
             name=name,
             cnpj=cnpj,
+            address=address,
+            phone=phone,
             only_active_contracts=only_active_contracts
         )
-        
-        real_estate_dtos = [RealEstateDTO.model_validate(e) for e in real_estate_models]
-        
+
+        real_estate_dtos = []
+        for real_estate in real_estate_models:
+            real_estate_dtos.append(RealEstateDTO.model_validate(real_estate))
+
         return PaginatedResponseDTO(
             total=total_count,
             skip=skip,

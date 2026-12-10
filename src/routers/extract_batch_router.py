@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, UploadFile, status
+from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 from fastapi.security import HTTPBearer
 from sqlalchemy.orm import Session
 from src.database.config import get_db
@@ -35,15 +35,37 @@ def get_extract_batch(batch_key: str, db: Session = Depends(get_db)):
 
 @extract_batch_router.get("", response_model=PaginatedResponseDTO[ExtractBatchDTO])
 def list_extract_batches(
-    skip: int = 0, 
-    limit: int = 10, 
+    skip: int = 0,
+    limit: int = 10,
     search_term: Optional[str] = None,
     only_active_contracts: bool = False,
     is_reconciled: Optional[bool] = None,
+    tenant_name: Optional[str] = None,
+    owner_name: Optional[str] = None,
+    real_estate_name: Optional[str] = None,
+    property_name: Optional[str] = None,
+    property_address: Optional[str] = None,
+    room_name: Optional[str] = None,
+    month_ref: Optional[int] = Query(default=None, ge=1, le=12),
+    year_ref: Optional[int] = Query(default=None, ge=1900, le=2100),
     db: Session = Depends(get_db)
 ):
     controller = ExtractBatchController(db)
-    return controller.get_paginated_batches(skip, limit, search_term, only_active_contracts, is_reconciled)
+    return controller.get_paginated_batches(
+        skip=skip,
+        limit=limit,
+        search_term=search_term,
+        only_active=only_active_contracts,
+        is_reconciled=is_reconciled,
+        tenant_name=tenant_name,
+        owner_name=owner_name,
+        real_estate_name=real_estate_name,
+        property_name=property_name,
+        property_address=property_address,
+        room_name=room_name,
+        month_ref=month_ref,
+        year_ref=year_ref,
+    )
 
 @extract_batch_router.put("/{batch_key}", response_model=ExtractBatchDTO)
 def update_extract_batch(batch_key: str, schema: ExtractBatchUpdateSchema, db: Session = Depends(get_db)):

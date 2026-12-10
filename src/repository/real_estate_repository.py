@@ -34,9 +34,11 @@ class RealEstateRepository(BaseRepository):
         search_term: str | None = None,
         name: str | None = None,
         cnpj: str | None = None,
+        address: str | None = None,
+        phone: str | None = None,
         only_active_contracts: bool = False
     ) -> tuple[int, list[RealEstateModel]]:
-        
+
         query = self.db.query(RealEstateModel)
 
         if search_term:
@@ -49,15 +51,23 @@ class RealEstateRepository(BaseRepository):
 
         if name:
             query = query.filter(RealEstateModel.name.ilike(f"%{name}%"))
-            
+
         if cnpj:
             query = query.filter(RealEstateModel.cnpj.ilike(f"%{cnpj}%"))
 
+        if address:
+            query = query.filter(RealEstateModel.address.ilike(f"%{address}%"))
+
+        if phone:
+            query = query.filter(RealEstateModel.phone.ilike(f"%{phone}%"))
+
         if only_active_contracts:
-            query = query.join(ContractModel, ContractModel.real_estate_id == RealEstateModel.id) \
-                         .join(ContractStatusModel, ContractModel.status_id == ContractStatusModel.id) \
-                         .filter(ContractStatusModel.enumerator == "active") \
-                         .distinct()
+            query = (
+                query.join(ContractModel, ContractModel.real_estate_id == RealEstateModel.id)
+                .join(ContractStatusModel, ContractModel.status_id == ContractStatusModel.id)
+                .filter(ContractStatusModel.enumerator == "active")
+                .distinct()
+            )
 
         total_count = query.count()
         items = (

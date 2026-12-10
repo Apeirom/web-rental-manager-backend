@@ -27,26 +27,32 @@ class TenantController:
         return TenantDTO.model_validate(tenant_model)
 
     def get_paginated_tenants(
-        self, 
-        skip: int = 0, 
-        limit: int = 10, 
+        self,
+        skip: int = 0,
+        limit: int = 10,
         search_term: str = None,
         name: str = None,
         document_number: str = None,
+        property_name: str = None,
+        property_address: str = None,
         only_active_contracts: bool = False
     ) -> PaginatedResponseDTO[TenantDTO]:
-        
+
         total_count, tenant_models = self.tenant_repository.get_paginated(
-            skip=skip, 
-            limit=limit, 
+            skip=skip,
+            limit=limit,
             search_term=search_term,
             name=name,
             document_number=document_number,
+            property_name=property_name,
+            property_address=property_address,
             only_active_contracts=only_active_contracts
         )
-        
-        tenant_dtos = [TenantDTO.model_validate(t) for t in tenant_models]
-        
+
+        tenant_dtos = []
+        for tenant in tenant_models:
+            tenant_dtos.append(TenantDTO.model_validate(tenant))
+
         return PaginatedResponseDTO(
             total=total_count,
             skip=skip,

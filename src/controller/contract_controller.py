@@ -165,25 +165,31 @@ class ContractController:
         self.contract_repository.delete(contract_model)
 
     def get_paginated_contracts(
-        self, 
-        skip: int = 0, 
-        limit: int = 10, 
+        self,
+        skip: int = 0,
+        limit: int = 10,
         search_term: str = None,
-        room_name: str = None, 
-        property_name: str = None, 
-        tenant_name: str = None, 
-        real_estate_name: str = None, 
+        room_name: str = None,
+        property_name: str = None,
+        property_address: str = None,
+        tenant_name: str = None,
+        owner_name: str = None,
+        real_estate_name: str = None,
+        guarantee_type: str = None,
         status: str = None
     ) -> PaginatedResponseDTO[ContractDTO]:
-        
+
         total_count, contract_models = self.contract_repository.get_paginated(
-            skip=skip, 
-            limit=limit, 
+            skip=skip,
+            limit=limit,
             search_term=search_term,
-            room_name=room_name, 
-            property_name=property_name, 
-            tenant_name=tenant_name, 
-            real_estate_name=real_estate_name, 
+            room_name=room_name,
+            property_name=property_name,
+            property_address=property_address,
+            tenant_name=tenant_name,
+            owner_name=owner_name,
+            real_estate_name=real_estate_name,
+            guarantee_type=guarantee_type,
             status=status
         )
         

@@ -71,18 +71,24 @@ class GuaranteeController:
             raise ValueError(f"Tipo de garantia desconhecido: {model.type}")
 
     def get_paginated_guarantees(
-        self, 
-        skip: int = 0, 
-        limit: int = 10, 
+        self,
+        skip: int = 0,
+        limit: int = 10,
         guarantee_types: list[str] = None,
-        search_term: str = None
+        search_term: str = None,
+        guarantor_name: str = None,
+        guarantor_document_number: str = None,
+        insurance_company: str = None,
     ) -> PaginatedResponseDTO[Union[GuarantorDTO, DepositDTO, BailInsuranceDTO]]:
-        
+
         total_count, models = self.guarantee_repository.get_paginated(
-            skip=skip, 
-            limit=limit, 
+            skip=skip,
+            limit=limit,
             guarantee_types=guarantee_types,
-            search_term=search_term
+            search_term=search_term,
+            guarantor_name=guarantor_name,
+            guarantor_document_number=guarantor_document_number,
+            insurance_company=insurance_company,
         )
         
         dtos = []

@@ -25,16 +25,27 @@ def create_real_estate(schema: RealEstateCreateSchema, db: Session = Depends(get
 
 @real_estate_router.get("", response_model=PaginatedResponseDTO[RealEstateDTO])
 def list_real_estates(
-    skip: int = 0, 
-    limit: int = 10, 
+    skip: int = 0,
+    limit: int = 10,
     search_term: Optional[str] = None,
     name: Optional[str] = None,
     cnpj: Optional[str] = None,
+    address: Optional[str] = None,
+    phone: Optional[str] = None,
     only_active_contracts: bool = False,
     db: Session = Depends(get_db)
 ):
     controller = RealEstateController(db)
-    return controller.get_paginated_real_estates(skip, limit, search_term, name, cnpj, only_active_contracts)
+    return controller.get_paginated_real_estates(
+        skip=skip,
+        limit=limit,
+        search_term=search_term,
+        name=name,
+        cnpj=cnpj,
+        address=address,
+        phone=phone,
+        only_active_contracts=only_active_contracts,
+    )
 
 @real_estate_router.get("/{real_estate_key}", response_model=RealEstateDTO)
 def get_real_estate(real_estate_key: str, db: Session = Depends(get_db)):
