@@ -48,9 +48,12 @@ class GuaranteeRepository(BaseRepository):
         skip: int = 0,
         limit: int = 10,
         guarantee_types: list[str] | None = None,
-        search_term: str | None = None
+        search_term: str | None = None,
+        guarantor_name: str | None = None,
+        guarantor_document_number: str | None = None,
+        insurance_company: str | None = None,
     ) -> tuple[int, list[GuaranteeModel]]:
-        
+
         poly = with_polymorphic(GuaranteeModel, [GuarantorModel, BailInsuranceModel])
         query = self.db.query(poly)
 
@@ -64,6 +67,19 @@ class GuaranteeRepository(BaseRepository):
                     poly.GuarantorModel.document_number.ilike(f"%{search_term}%"),
                     poly.BailInsuranceModel.insurance_company.ilike(f"%{search_term}%")
                 )
+            )
+
+        if guarantor_name:
+            query = query.filter(poly.GuarantorModel.name.ilike(f"%{guarantor_name}%"))
+
+        if guarantor_document_number:
+            query = query.filter(
+                poly.GuarantorModel.document_number.ilike(f"%{guarantor_document_number}%")
+            )
+
+        if insurance_company:
+            query = query.filter(
+                poly.BailInsuranceModel.insurance_company.ilike(f"%{insurance_company}%")
             )
 
         total_count = query.count()

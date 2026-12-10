@@ -1,5 +1,15 @@
 from sqlalchemy.orm import Session
-from src.models import PaymentModel, ExtractBatchModel
+from src.models import (
+    ContractModel,
+    EquityParticipationModel,
+    ExtractBatchModel,
+    ExtractModel,
+    OwnerModel,
+    PaymentModel,
+    PropertyModel,
+    RealEstateModel,
+    TenantModel,
+)
 from src.repository.base_repository import BaseRepository
 
 class PaymentRepository(BaseRepository):
@@ -50,19 +60,32 @@ class PaymentRepository(BaseRepository):
         self.db.flush()
 
     def get_paginated(
-        self, 
-        skip: int = 0, 
-        limit: int = 10, 
+        self,
+        skip: int = 0,
+        limit: int = 10,
         amount: float | None = None,
+        min_amount: float | None = None,
+        max_amount: float | None = None,
         start_date: str | None = None,
         end_date: str | None = None,
-        is_linked: bool | None = None
+        is_linked: bool | None = None,
+        tenant_name: str | None = None,
+        owner_name: str | None = None,
+        real_estate_name: str | None = None,
+        property_name: str | None = None,
+        property_address: str | None = None,
     ) -> tuple[int, list[PaymentModel]]:
         query = self.db.query(PaymentModel)
 
         if amount is not None:
             query = query.filter(PaymentModel.amount == amount)
-        
+
+        if min_amount is not None:
+            query = query.filter(PaymentModel.amount >= min_amount)
+
+        if max_amount is not None:
+            query = query.filter(PaymentModel.amount <= max_amount)
+
         if start_date:
             query = query.filter(PaymentModel.payment_date >= start_date)
 
@@ -73,6 +96,51 @@ class PaymentRepository(BaseRepository):
             query = query.filter(PaymentModel.extract_batch.has())
         elif is_linked is False:
             query = query.filter(~PaymentModel.extract_batch.has())
+
+        needs_relation_join = any([
+            tenant_name,
+            owner_name,
+            real_estate_name,
+            property_name,
+            property_address,
+        ])
+
+        if needs_relation_join:
+            query = (
+                query.join(PaymentModel.extract_batch)
+                .join(ExtractBatchModel.extracts)
+                .join(ExtractModel.contract)
+            )
+
+            joined_property = False
+            if property_name or property_address or owner_name:
+                query = query.join(ContractModel.property)
+                joined_property = True
+
+            if tenant_name:
+                query = query.join(ContractModel.tenant).filter(
+                    TenantModel.name.ilike(f"%{tenant_name}%")
+                )
+
+            if owner_name and joined_property:
+                query = (
+                    query.join(PropertyModel.equity_participations)
+                    .join(EquityParticipationModel.owner)
+                    .filter(OwnerModel.name.ilike(f"%{owner_name}%"))
+                )
+
+            if real_estate_name:
+                query = query.join(ContractModel.real_estate).filter(
+                    RealEstateModel.name.ilike(f"%{real_estate_name}%")
+                )
+
+            if property_name and joined_property:
+                query = query.filter(PropertyModel.property_name.ilike(f"%{property_name}%"))
+
+            if property_address and joined_property:
+                query = query.filter(PropertyModel.address.ilike(f"%{property_address}%"))
+
+            query = query.distinct()
 
         total = query.count()
         items = (

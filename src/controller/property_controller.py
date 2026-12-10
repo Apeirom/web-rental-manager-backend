@@ -104,26 +104,30 @@ class PropertyController:
         return PropertyDTO.model_validate(property_model)
 
     def get_paginated_properties(
-        self, 
-        skip: int = 0, 
-        limit: int = 10, 
+        self,
+        skip: int = 0,
+        limit: int = 10,
         search_term: str | None = None,
         property_name: str | None = None,
+        address: str | None = None,
         owner_name: str | None = None,
         only_active_contracts: bool = False
     ) -> PaginatedResponseDTO[PropertyDTO]:
-        
+
         total_count, property_models = self.property_repository.get_paginated(
-            skip=skip, 
-            limit=limit, 
+            skip=skip,
+            limit=limit,
             search_term=search_term,
             property_name=property_name,
+            address=address,
             owner_name=owner_name,
             only_active_contracts=only_active_contracts
         )
-        
-        property_dtos = [PropertyDTO.model_validate(p) for p in property_models]
-        
+
+        property_dtos = []
+        for property_model in property_models:
+            property_dtos.append(PropertyDTO.model_validate(property_model))
+
         return PaginatedResponseDTO(
             total=total_count,
             skip=skip,

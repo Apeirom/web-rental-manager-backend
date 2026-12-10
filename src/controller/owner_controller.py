@@ -22,9 +22,28 @@ class OwnerController:
             raise OwnerNotFoundError(owner_key=owner_key)
         return OwnerDTO.model_validate(owner_model)
 
-    def get_paginated_owners(self, skip: int = 0, limit: int = 10, search_term: str = None) -> PaginatedResponseDTO[OwnerDTO]:
-        total_count, owner_models = self.owner_repository.get_paginated(skip, limit, search_term)
-        owner_dtos = [OwnerDTO.model_validate(o) for o in owner_models]
+    def get_paginated_owners(
+        self,
+        skip: int = 0,
+        limit: int = 10,
+        search_term: str = None,
+        name: str = None,
+        document_number: str = None,
+        property_name: str = None,
+        property_address: str = None,
+    ) -> PaginatedResponseDTO[OwnerDTO]:
+        total_count, owner_models = self.owner_repository.get_paginated(
+            skip=skip,
+            limit=limit,
+            search_term=search_term,
+            name=name,
+            document_number=document_number,
+            property_name=property_name,
+            property_address=property_address,
+        )
+        owner_dtos = []
+        for owner in owner_models:
+            owner_dtos.append(OwnerDTO.model_validate(owner))
         return PaginatedResponseDTO(total=total_count, skip=skip, limit=limit, data=owner_dtos)
 
     def update_owner(self, owner_key: str, schema: OwnerUpdateSchema) -> OwnerDTO:

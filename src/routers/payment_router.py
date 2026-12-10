@@ -44,13 +44,34 @@ def delete_payment(payment_key: str, db: Session = Depends(get_db)):
 
 @payment_router.get("", response_model=PaginatedResponseDTO[PaymentDTO], response_model_exclude_none=True)
 def list_payments(
-    skip: int = 0, 
-    limit: int = 10, 
-    amount: Optional[float] = None,          
-    start_date: Optional[str] = None,      
+    skip: int = 0,
+    limit: int = 10,
+    amount: Optional[float] = None,
+    min_amount: Optional[float] = None,
+    max_amount: Optional[float] = None,
+    start_date: Optional[str] = None,
     end_date: Optional[str] = None,
-    is_linked: Optional[bool] = None,            
+    is_linked: Optional[bool] = None,
+    tenant_name: Optional[str] = None,
+    owner_name: Optional[str] = None,
+    real_estate_name: Optional[str] = None,
+    property_name: Optional[str] = None,
+    property_address: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
     controller = PaymentController(db)
-    return controller.get_paginated_payments(skip, limit, amount, start_date, end_date, is_linked)
+    return controller.get_paginated_payments(
+        skip=skip,
+        limit=limit,
+        amount=amount,
+        min_amount=min_amount,
+        max_amount=max_amount,
+        start_date=start_date,
+        end_date=end_date,
+        is_linked=is_linked,
+        tenant_name=tenant_name,
+        owner_name=owner_name,
+        real_estate_name=real_estate_name,
+        property_name=property_name,
+        property_address=property_address,
+    )

@@ -248,8 +248,37 @@ class ExtractBatchController:
             dto.file_path = self.S3_connector.get_signed_url(dto.file_path)
         return dto
 
-    def get_paginated_batches(self, skip: int, limit: int, search_term: str = None, only_active: bool = False, is_reconciled: bool = None) -> PaginatedResponseDTO[ExtractBatchDTO]:
-        total, batch_models = self.extract_batch_repository.get_paginated(skip, limit, search_term, only_active, is_reconciled)
+    def get_paginated_batches(
+        self,
+        skip: int,
+        limit: int,
+        search_term: str = None,
+        only_active: bool = False,
+        is_reconciled: bool = None,
+        tenant_name: str = None,
+        owner_name: str = None,
+        real_estate_name: str = None,
+        property_name: str = None,
+        property_address: str = None,
+        room_name: str = None,
+        month_ref: int = None,
+        year_ref: int = None,
+    ) -> PaginatedResponseDTO[ExtractBatchDTO]:
+        total, batch_models = self.extract_batch_repository.get_paginated(
+            skip=skip,
+            limit=limit,
+            search_term=search_term,
+            only_active_contracts=only_active,
+            is_reconciled=is_reconciled,
+            tenant_name=tenant_name,
+            owner_name=owner_name,
+            real_estate_name=real_estate_name,
+            property_name=property_name,
+            property_address=property_address,
+            room_name=room_name,
+            month_ref=month_ref,
+            year_ref=year_ref,
+        )
         
         extract_dtos = []
         for batch in batch_models:

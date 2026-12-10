@@ -1,7 +1,7 @@
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
-from src.models.owner_model import OwnerModel
-from src.repository.base_repository import BaseRepository 
+from src.models import EquityParticipationModel, OwnerModel, PropertyModel
+from src.repository.base_repository import BaseRepository
 
 class OwnerRepository(BaseRepository):
     def __init__(self, db: Session):
@@ -12,12 +12,16 @@ class OwnerRepository(BaseRepository):
         return self.db.query(OwnerModel).filter(OwnerModel.key == owner_key).first()
 
     def get_paginated(
-        self, 
-        skip: int = 0, 
-        limit: int = 10, 
-        search_term: str | None = None
+        self,
+        skip: int = 0,
+        limit: int = 10,
+        search_term: str | None = None,
+        name: str | None = None,
+        document_number: str | None = None,
+        property_name: str | None = None,
+        property_address: str | None = None,
     ) -> tuple[int, list[OwnerModel]]:
-        
+
         query = self.db.query(OwnerModel)
 
         if search_term:
@@ -27,6 +31,25 @@ class OwnerRepository(BaseRepository):
                     OwnerModel.document_number.ilike(f"%{search_term}%")
                 )
             )
+
+        if name:
+            query = query.filter(OwnerModel.name.ilike(f"%{name}%"))
+
+        if document_number:
+            query = query.filter(OwnerModel.document_number.ilike(f"%{document_number}%"))
+
+        if property_name or property_address:
+            query = query.join(OwnerModel.equity_participations).join(
+                EquityParticipationModel.property
+            )
+
+            if property_name:
+                query = query.filter(PropertyModel.property_name.ilike(f"%{property_name}%"))
+
+            if property_address:
+                query = query.filter(PropertyModel.address.ilike(f"%{property_address}%"))
+
+            query = query.distinct()
 
         total_count = query.count()
         items = (

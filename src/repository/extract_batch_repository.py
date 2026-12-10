@@ -6,7 +6,9 @@ from src.models import (
     EquityParticipationModel,
     ExtractBatchModel,
     ExtractModel,
+    OwnerModel,
     PropertyModel,
+    RealEstateModel,
     TenantModel,
 )
 from src.repository.base_repository import BaseRepository 
@@ -75,9 +77,17 @@ class ExtractBatchRepository(BaseRepository):
         limit: int = 10,
         search_term: str | None = None,
         only_active_contracts: bool = False,
-        is_reconciled: bool | None = None
+        is_reconciled: bool | None = None,
+        tenant_name: str | None = None,
+        owner_name: str | None = None,
+        real_estate_name: str | None = None,
+        property_name: str | None = None,
+        property_address: str | None = None,
+        room_name: str | None = None,
+        month_ref: int | None = None,
+        year_ref: int | None = None,
     ) -> tuple[int, list[ExtractBatchModel]]:
-        
+
         query = self.db.query(ExtractBatchModel).options(
             selectinload(ExtractBatchModel.extracts)
             .joinedload(ExtractModel.contract)
@@ -86,22 +96,102 @@ class ExtractBatchRepository(BaseRepository):
             .joinedload(EquityParticipationModel.owner)
         )
 
-        if search_term or only_active_contracts:
-            query = query.join(ExtractBatchModel.extracts).join(ExtractModel.contract)
+        needs_extract_join = any([
+            search_term,
+            only_active_contracts,
+            tenant_name,
+            owner_name,
+            real_estate_name,
+            property_name,
+            property_address,
+            room_name,
+            month_ref is not None,
+            year_ref is not None,
+        ])
 
-            if search_term:
-                query = query.join(ContractModel.property).join(ContractModel.tenant).filter(
-                    or_(
-                        PropertyModel.property_name.ilike(f"%{search_term}%"),
-                        TenantModel.name.ilike(f"%{search_term}%"),
-                        ContractModel.room_name.ilike(f"%{search_term}%")
-                    )
-                )
+        needs_contract_join = any([
+            search_term,
+            only_active_contracts,
+            tenant_name,
+            owner_name,
+            real_estate_name,
+            property_name,
+            property_address,
+            room_name,
+        ])
 
-            if only_active_contracts:
-                query = query.join(ContractStatusModel, ContractModel.status_id == ContractStatusModel.id).filter(
-                    ContractStatusModel.enumerator == "active"
+        if needs_extract_join:
+            query = query.join(ExtractBatchModel.extracts)
+
+        if needs_contract_join:
+            query = query.join(ExtractModel.contract)
+
+        joined_property = False
+        joined_tenant = False
+        joined_real_estate = False
+        joined_owner = False
+
+        if search_term or property_name or property_address or owner_name:
+            query = query.outerjoin(ContractModel.property)
+            joined_property = True
+
+        if search_term or tenant_name:
+            query = query.outerjoin(ContractModel.tenant)
+            joined_tenant = True
+
+        if search_term or real_estate_name:
+            query = query.outerjoin(ContractModel.real_estate)
+            joined_real_estate = True
+
+        if search_term or owner_name:
+            if not joined_property:
+                query = query.outerjoin(ContractModel.property)
+                joined_property = True
+            query = query.outerjoin(PropertyModel.equity_participations).outerjoin(
+                EquityParticipationModel.owner
+            )
+            joined_owner = True
+
+        if search_term:
+            query = query.filter(
+                or_(
+                    PropertyModel.property_name.ilike(f"%{search_term}%"),
+                    PropertyModel.address.ilike(f"%{search_term}%"),
+                    TenantModel.name.ilike(f"%{search_term}%"),
+                    ContractModel.room_name.ilike(f"%{search_term}%"),
+                    RealEstateModel.name.ilike(f"%{search_term}%"),
+                    OwnerModel.name.ilike(f"%{search_term}%"),
                 )
+            )
+
+        if tenant_name and joined_tenant:
+            query = query.filter(TenantModel.name.ilike(f"%{tenant_name}%"))
+
+        if owner_name and joined_owner:
+            query = query.filter(OwnerModel.name.ilike(f"%{owner_name}%"))
+
+        if real_estate_name and joined_real_estate:
+            query = query.filter(RealEstateModel.name.ilike(f"%{real_estate_name}%"))
+
+        if property_name and joined_property:
+            query = query.filter(PropertyModel.property_name.ilike(f"%{property_name}%"))
+
+        if property_address and joined_property:
+            query = query.filter(PropertyModel.address.ilike(f"%{property_address}%"))
+
+        if room_name:
+            query = query.filter(ContractModel.room_name.ilike(f"%{room_name}%"))
+
+        if month_ref is not None:
+            query = query.filter(ExtractModel.month_ref == month_ref)
+
+        if year_ref is not None:
+            query = query.filter(ExtractModel.year_ref == year_ref)
+
+        if only_active_contracts:
+            query = query.join(
+                ContractStatusModel, ContractModel.status_id == ContractStatusModel.id
+            ).filter(ContractStatusModel.enumerator == "active")
 
         if is_reconciled is True:
             query = query.filter(ExtractBatchModel.payment_id.isnot(None))
