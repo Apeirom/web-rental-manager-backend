@@ -1,5 +1,5 @@
 from pydantic import BaseModel, ConfigDict
-from typing import Optional
+from typing import Literal, Optional
 
 class PaymentDTO(BaseModel):
     key: str
@@ -11,7 +11,10 @@ class PaymentDTO(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+class ReconciliationCandidateDTO(PaymentDTO):
+    match_type: Literal["exact_match", "same_date", "same_amount", "linked"]
+
 class PaymentReconciliationDTO(BaseModel):
     status: str
     message: str
-    candidates: Optional[list[PaymentDTO]] = None
+    candidates: Optional[list[ReconciliationCandidateDTO]] = None

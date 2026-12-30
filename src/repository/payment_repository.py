@@ -1,3 +1,4 @@
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from src.models import (
     ContractModel,
@@ -58,6 +59,30 @@ class PaymentRepository(BaseRepository):
             payment_model.extract_batch.payment_id = None
         self.db.delete(payment_model)
         self.db.flush()
+
+    def get_reconciliation_candidates(
+        self,
+        amount: float,
+        transfer_date: str | None = None,
+        limit: int = 50,
+    ) -> list[PaymentModel]:
+        query = self.db.query(PaymentModel).filter(~PaymentModel.extract_batch.has())
+
+        if transfer_date is not None:
+            query = query.filter(
+                or_(
+                    PaymentModel.amount == amount,
+                    PaymentModel.payment_date == transfer_date,
+                )
+            )
+        else:
+            query = query.filter(PaymentModel.amount == amount)
+
+        return (
+            query.order_by(PaymentModel.payment_date.desc(), PaymentModel.id.desc())
+            .limit(limit)
+            .all()
+        )
 
     def get_paginated(
         self,
