@@ -1,3 +1,4 @@
+from datetime import date
 from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy import or_
 from src.models import (
@@ -17,14 +18,28 @@ class ExtractBatchRepository(BaseRepository):
     def __init__(self, db: Session):
         super().__init__(db)
 
-    def create(self, total_net_transfer: float, file_path: str | None = None) -> ExtractBatchModel:
+    def create(
+        self,
+        total_net_transfer: float,
+        file_path: str | None = None,
+        transfer_date: date | None = None,
+    ) -> ExtractBatchModel:
         batch = ExtractBatchModel(
             total_net_transfer=total_net_transfer,
-            file_path=file_path
+            file_path=file_path,
+            transfer_date=transfer_date,
         )
         self.db.add(batch)
         self.db.flush()
         return batch
+
+    def update_transfer_date(
+        self,
+        batch_model: ExtractBatchModel,
+        transfer_date: date | None,
+    ) -> None:
+        batch_model.transfer_date = transfer_date
+        self.db.flush()
 
     def get_by_key(self, batch_key: str) -> ExtractBatchModel | None:
         return self.db.query(ExtractBatchModel).filter(ExtractBatchModel.key == batch_key).first()

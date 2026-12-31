@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, Index
+from sqlalchemy import Column, Date, Integer, String, Float, ForeignKey, Index
 from sqlalchemy.orm import relationship
 from src.models.base import Base
 
@@ -14,6 +14,7 @@ class ExtractBatchModel(Base):
     
     total_net_transfer = Column(Float, default=0.0, nullable=False)    
     file_path = Column(String, nullable=True)
+    transfer_date = Column(Date, nullable=True, index=True)
 
     payment_id = Column(
         Integer,
