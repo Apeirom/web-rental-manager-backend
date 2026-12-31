@@ -7,7 +7,7 @@ from src.repository.payment_repository import PaymentRepository
 from src.models import ExtractItemModel, ExtractItemCategoryModel
 from src.schemas.extract_batch_schema import ExtractBatchCreateSchema, ExtractBatchUpdateSchema
 from src.dto.extract_batch_dto import ExtractBatchDTO
-from src.dto.payment_dto import PaymentReconciliationDTO, PaymentDTO
+from src.dto.payment_dto import PaymentReconciliationDTO, ReconciliationCandidateDTO
 from src.dto.paginated_response import PaginatedResponseDTO
 from src.errors.custom_errors import (
     ExtractNotFoundError, 
@@ -112,7 +112,11 @@ class ExtractBatchController:
                         contract_key=ext.contract_key,
                     )
 
-        batch_model = self.extract_batch_repository.create(total_net_transfer=0.0, file_path=schema.file_path)
+        batch_model = self.extract_batch_repository.create(
+            total_net_transfer=0.0,
+            file_path=schema.file_path,
+            transfer_date=schema.transfer_date,
+        )
         
         total_net_transfer = 0.0
         for extract_schema in schema.extracts:
@@ -133,6 +137,8 @@ class ExtractBatchController:
         else:
             if schema.file_path == "":
                 batch_model.file_path = None
+
+        self.extract_batch_repository.update_transfer_date(batch_model, schema.transfer_date)
 
         payload_updates = {}
         payload_adds = []
@@ -308,13 +314,60 @@ class ExtractBatchController:
             raise ExtractBatchNotFoundError(batch_key)
 
         if batch.payment_id:
-            already_linked_dto = PaymentDTO.model_validate(batch.payment)
-            return PaymentReconciliationDTO(status="alreadyLinked", message="Lote já vinculado.", candidates=[already_linked_dto])
+            already_linked_dto = ReconciliationCandidateDTO(
+                key=batch.payment.key,
+                payment_date=batch.payment.payment_date,
+                amount=batch.payment.amount,
+                status=batch.payment.status,
+                extract_batch_key=batch.payment.extract_batch_key,
+                match_type="linked",
+            )
+            return PaymentReconciliationDTO(
+                status="alreadyLinked",
+                message="Lote já vinculado.",
+                candidates=[already_linked_dto],
+            )
 
-        count_itens, candidates = self.payment_repository.get_paginated(skip=0, limit=50, amount=batch.total_net_transfer, is_linked=False)
-        
-        candidate_dtos = []
-        for p in candidates:
-            candidate_dtos.append(PaymentDTO.model_validate(p))
+        transfer_date_iso = batch.transfer_date.isoformat() if batch.transfer_date else None
+        raw_candidates = self.payment_repository.get_reconciliation_candidates(
+            amount=batch.total_net_transfer,
+            transfer_date=transfer_date_iso,
+            limit=50,
+        )
 
-        return PaymentReconciliationDTO(status="success", message=f"Encontrados {count_itens} pagamentos.", candidates=candidate_dtos)
+        exact_matches = []
+        same_date_matches = []
+        same_amount_matches = []
+
+        for payment in raw_candidates:
+            is_same_date = transfer_date_iso is not None and payment.payment_date == transfer_date_iso
+            is_same_amount = payment.amount == batch.total_net_transfer
+
+            if is_same_date and is_same_amount:
+                match_type = "exact_match"
+                target_list = exact_matches
+            elif is_same_date:
+                match_type = "same_date"
+                target_list = same_date_matches
+            else:
+                match_type = "same_amount"
+                target_list = same_amount_matches
+
+            target_list.append(
+                ReconciliationCandidateDTO(
+                    key=payment.key,
+                    payment_date=payment.payment_date,
+                    amount=payment.amount,
+                    status=payment.status,
+                    extract_batch_key=payment.extract_batch_key,
+                    match_type=match_type,
+                )
+            )
+
+        candidate_dtos = exact_matches + same_date_matches + same_amount_matches
+
+        return PaymentReconciliationDTO(
+            status="success",
+            message=f"Encontrados {len(candidate_dtos)} pagamentos.",
+            candidates=candidate_dtos,
+        )

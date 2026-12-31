@@ -645,3 +645,371 @@ def test_create_extract_batch_different_reference_or_contract(auth_client, base_
 
     res2 = auth_client.post("/extract-batches", json=payload2)
     assert res2.status_code == 201
+
+
+def test_create_extract_batch_default_transfer_date_is_null(auth_client, base_contract_key):
+    payload = {
+        "extracts": [
+            {
+                "month_ref": 10,
+                "year_ref": 2027,
+                "contract_key": base_contract_key,
+                "items": [
+                    {
+                        "category": "rent",
+                        "description": "Aluguel",
+                        "amount": 1000.00,
+                        "is_credit": True,
+                        "is_withheld_at_source": False,
+                    }
+                ],
+            }
+        ]
+    }
+    create_res = auth_client.post("/extract-batches", json=payload)
+    assert create_res.status_code == 201
+    created = create_res.json()
+    assert created["transfer_date"] is None
+
+    get_res = auth_client.get(f"/extract-batches/{created['key']}")
+    assert get_res.status_code == 200
+    assert get_res.json()["transfer_date"] is None
+
+    list_res = auth_client.get("/extract-batches?limit=50")
+    assert list_res.status_code == 200
+    found = None
+    for item in list_res.json()["data"]:
+        if item["key"] == created["key"]:
+            found = item
+            break
+    assert found is not None
+    assert found["transfer_date"] is None
+
+
+def test_create_extract_batch_with_transfer_date_iso(auth_client, base_contract_key):
+    payload = {
+        "transfer_date": "2027-05-10",
+        "extracts": [
+            {
+                "month_ref": 5,
+                "year_ref": 2027,
+                "contract_key": base_contract_key,
+                "items": [
+                    {
+                        "category": "rent",
+                        "description": "Aluguel",
+                        "amount": 1500.00,
+                        "is_credit": True,
+                        "is_withheld_at_source": False,
+                    }
+                ],
+            }
+        ],
+    }
+    create_res = auth_client.post("/extract-batches", json=payload)
+    assert create_res.status_code == 201
+    created = create_res.json()
+    assert created["transfer_date"] == "2027-05-10"
+
+    batch_key = created["key"]
+    extract_key = created["extracts"][0]["key"]
+
+    get_batch_res = auth_client.get(f"/extract-batches/{batch_key}")
+    assert get_batch_res.status_code == 200
+    assert get_batch_res.json()["transfer_date"] == "2027-05-10"
+
+    list_res = auth_client.get("/extract-batches?limit=50")
+    assert list_res.status_code == 200
+    found = None
+    for item in list_res.json()["data"]:
+        if item["key"] == batch_key:
+            found = item
+            break
+    assert found is not None
+    assert found["transfer_date"] == "2027-05-10"
+
+    get_extract_res = auth_client.get(f"/extract-batches/{batch_key}/extracts/{extract_key}")
+    assert get_extract_res.status_code == 200
+    assert "transfer_date" not in get_extract_res.json()
+
+
+def test_create_extract_batch_invalid_transfer_date_returns_422(auth_client, base_contract_key):
+    payload = {
+        "transfer_date": "10/05/2027",
+        "extracts": [
+            {
+                "month_ref": 5,
+                "year_ref": 2027,
+                "contract_key": base_contract_key,
+                "items": [
+                    {
+                        "category": "rent",
+                        "description": "Aluguel",
+                        "amount": 1000.00,
+                        "is_credit": True,
+                        "is_withheld_at_source": False,
+                    }
+                ],
+            }
+        ],
+    }
+    response = auth_client.post("/extract-batches", json=payload)
+    assert response.status_code == 422
+
+
+def test_update_extract_batch_transfer_date_set_change_and_clear(auth_client, base_contract_key):
+    create_payload = {
+        "extracts": [
+            {
+                "month_ref": 6,
+                "year_ref": 2027,
+                "contract_key": base_contract_key,
+                "items": [
+                    {
+                        "category": "rent",
+                        "description": "Aluguel",
+                        "amount": 1200.00,
+                        "is_credit": True,
+                        "is_withheld_at_source": False,
+                    }
+                ],
+            }
+        ]
+    }
+    created = auth_client.post("/extract-batches", json=create_payload).json()
+    batch_key = created["key"]
+    extract_key = created["extracts"][0]["key"]
+    item_key = created["extracts"][0]["items"][0]["key"]
+    assert created["transfer_date"] is None
+
+    base_update = {
+        "extracts": [
+            {
+                "key": extract_key,
+                "month_ref": 6,
+                "year_ref": 2027,
+                "contract_key": base_contract_key,
+                "items": [
+                    {
+                        "key": item_key,
+                        "category": "rent",
+                        "description": "Aluguel",
+                        "amount": 1200.00,
+                        "is_credit": True,
+                        "is_withheld_at_source": False,
+                    }
+                ],
+            }
+        ]
+    }
+
+    set_res = auth_client.put(
+        f"/extract-batches/{batch_key}",
+        json={**base_update, "transfer_date": "2027-06-10"},
+    )
+    assert set_res.status_code == 200
+    assert set_res.json()["transfer_date"] == "2027-06-10"
+
+    change_res = auth_client.put(
+        f"/extract-batches/{batch_key}",
+        json={**base_update, "transfer_date": "2027-06-15"},
+    )
+    assert change_res.status_code == 200
+    assert change_res.json()["transfer_date"] == "2027-06-15"
+
+    clear_res = auth_client.put(
+        f"/extract-batches/{batch_key}",
+        json={**base_update, "transfer_date": None},
+    )
+    assert clear_res.status_code == 200
+    assert clear_res.json()["transfer_date"] is None
+
+
+def test_update_extract_batch_transfer_date_preserves_linked_payment(
+    auth_client, base_contract_key, extract_batch_factory, payment_factory
+):
+    batch = extract_batch_factory(
+        contract_key=base_contract_key,
+        month_ref=7,
+        year_ref=2027,
+        transfer_date="2027-07-10",
+        items=[
+            {
+                "category": "rent",
+                "description": "Aluguel",
+                "amount": 1800.00,
+                "is_credit": True,
+                "is_withheld_at_source": False,
+            }
+        ],
+    )
+    payment = payment_factory(
+        payment_date="2027-07-10",
+        amount=1800.00,
+        extract_batch_key=batch["key"],
+        link=True,
+    )
+
+    extract = batch["extracts"][0]
+    item = extract["items"][0]
+    update_res = auth_client.put(
+        f"/extract-batches/{batch['key']}",
+        json={
+            "transfer_date": "2027-07-11",
+            "extracts": [
+                {
+                    "key": extract["key"],
+                    "month_ref": 7,
+                    "year_ref": 2027,
+                    "contract_key": base_contract_key,
+                    "items": [
+                        {
+                            "key": item["key"],
+                            "category": "rent",
+                            "description": "Aluguel",
+                            "amount": 1800.00,
+                            "is_credit": True,
+                            "is_withheld_at_source": False,
+                        }
+                    ],
+                }
+            ],
+        },
+    )
+    assert update_res.status_code == 200
+    updated = update_res.json()
+    assert updated["transfer_date"] == "2027-07-11"
+    assert updated["status"] == "linked"
+    assert updated["payment"]["key"] == payment["key"]
+
+
+def test_reconcile_extract_batch_three_tiers_ordering(
+    auth_client, base_contract_key, extract_batch_factory, payment_factory
+):
+    batch = extract_batch_factory(
+        contract_key=base_contract_key,
+        month_ref=8,
+        year_ref=2027,
+        transfer_date="2027-08-10",
+        items=[
+            {
+                "category": "rent",
+                "description": "Aluguel",
+                "amount": 2500.00,
+                "is_credit": True,
+                "is_withheld_at_source": False,
+            }
+        ],
+    )
+
+    same_amount_diff_date = payment_factory(payment_date="2027-08-12", amount=2500.00)
+    same_date_diff_amount = payment_factory(payment_date="2027-08-10", amount=2400.00)
+    exact_match = payment_factory(payment_date="2027-08-10", amount=2500.00)
+    unrelated_payment = payment_factory(payment_date="2027-08-20", amount=999.00)
+
+    other_batch = extract_batch_factory(
+        contract_key=base_contract_key,
+        month_ref=9,
+        year_ref=2027,
+        items=[
+            {
+                "category": "rent",
+                "description": "Outro Aluguel",
+                "amount": 2500.00,
+                "is_credit": True,
+                "is_withheld_at_source": False,
+            }
+        ],
+    )
+    already_linked_payment = payment_factory(
+        payment_date="2027-08-10",
+        amount=2500.00,
+        confirm_duplicate=True,
+        extract_batch_key=other_batch["key"],
+        link=True,
+    )
+
+    recon_res = auth_client.get(f"/extract-batches/{batch['key']}/reconcile")
+    assert recon_res.status_code == 200
+    recon_data = recon_res.json()
+    assert recon_data["status"] == "success"
+
+    candidates = recon_data["candidates"]
+    assert len(candidates) == 3
+
+    assert candidates[0]["key"] == exact_match["key"]
+    assert candidates[0]["match_type"] == "exact_match"
+
+    assert candidates[1]["key"] == same_date_diff_amount["key"]
+    assert candidates[1]["match_type"] == "same_date"
+
+    assert candidates[2]["key"] == same_amount_diff_date["key"]
+    assert candidates[2]["match_type"] == "same_amount"
+
+    candidate_keys = [c["key"] for c in candidates]
+    assert unrelated_payment["key"] not in candidate_keys
+    assert already_linked_payment["key"] not in candidate_keys
+
+
+def test_reconcile_extract_batch_without_transfer_date_returns_only_same_amount(
+    auth_client, base_contract_key, extract_batch_factory, payment_factory
+):
+    batch = extract_batch_factory(
+        contract_key=base_contract_key,
+        month_ref=10,
+        year_ref=2027,
+        items=[
+            {
+                "category": "rent",
+                "description": "Aluguel",
+                "amount": 2100.00,
+                "is_credit": True,
+                "is_withheld_at_source": False,
+            }
+        ],
+    )
+
+    matching_amount = payment_factory(payment_date="2027-10-10", amount=2100.00)
+    different_amount = payment_factory(payment_date="2027-10-10", amount=2000.00)
+
+    recon_res = auth_client.get(f"/extract-batches/{batch['key']}/reconcile")
+    assert recon_res.status_code == 200
+    candidates = recon_res.json()["candidates"]
+    assert len(candidates) == 1
+    assert candidates[0]["key"] == matching_amount["key"]
+    assert candidates[0]["match_type"] == "same_amount"
+    assert different_amount["key"] not in [c["key"] for c in candidates]
+
+
+def test_reconcile_extract_batch_already_linked_returns_linked_match_type(
+    auth_client, base_contract_key, extract_batch_factory, payment_factory
+):
+    batch = extract_batch_factory(
+        contract_key=base_contract_key,
+        month_ref=11,
+        year_ref=2027,
+        transfer_date="2027-11-10",
+        items=[
+            {
+                "category": "rent",
+                "description": "Aluguel",
+                "amount": 2200.00,
+                "is_credit": True,
+                "is_withheld_at_source": False,
+            }
+        ],
+    )
+    payment = payment_factory(
+        payment_date="2027-11-10",
+        amount=2200.00,
+        extract_batch_key=batch["key"],
+        link=True,
+    )
+
+    recon_res = auth_client.get(f"/extract-batches/{batch['key']}/reconcile")
+    assert recon_res.status_code == 200
+    recon_data = recon_res.json()
+    assert recon_data["status"] == "alreadyLinked"
+    assert len(recon_data["candidates"]) == 1
+    assert recon_data["candidates"][0]["key"] == payment["key"]
+    assert recon_data["candidates"][0]["match_type"] == "linked"
